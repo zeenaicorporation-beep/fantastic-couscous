@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>ONLH World - Jogo</title>
+    <style>
+        * { touch-action: none; user-select: none; }
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', sans-serif; background: #000; }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 8px;
+            z-index: 100;
+            pointer-events: none;
+            font-size: 14px;
+            backdrop-filter: blur(5px);
+        }
+        #status {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.6);
+            color: #ffaa00;
+            padding: 5px 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-family: monospace;
+            z-index: 100;
+            pointer-events: none;
+        }
+        #voltar {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: #ff5722;
+            color: white;
+            border: none;
+            border-radius: 30px;
+            padding: 8px 16px;
+            cursor: pointer;
+            z-index: 200;
+            font-weight: bold;
+        }
+        #editPanel {
+            position: absolute;
+            bottom: 80px;
+            right: 20px;
+            background: rgba(0,0,0,0.8);
+            padding: 15px;
+            border-radius: 8px;
+            display: none;
+            z-index: 200;
+            color: white;
+            backdrop-filter: blur(5px);
+            pointer-events: auto;
+        }
+        .joystick-container {
+            position: fixed;
+            bottom: 80px;
+            left: 30px;
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(8px);
+            z-index: 300;
+            touch-action: none;
+        }
+        .joystick-base {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.2);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .joystick-thumb {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.7);
+            transform: translate(-50%, -50%);
+            top: 50%;
+            left: 50%;
+            cursor: pointer;
+            touch-action: none;
+        }
+        .jump-button {
+            position: fixed;
+            bottom: 80px;
+            right: 30px;
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background: #2196F3;
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+            border: none;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            z-index: 300;
+            cursor: pointer;
+            touch-action: manipulation;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .jump-button:active { transform: scale(0.95); background: #0b5e9e; }
+        .camera-hint {
+            position: fixed;
+            bottom: 30px;
+            right: 120px;
+            background: rgba(0,0,0,0.5);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            pointer-events: none;
+            z-index: 300;
+            backdrop-filter: blur(4px);
+        }
+        @media (min-width: 769px) {
+            .joystick-container, .jump-button, .camera-hint { display: none; }
+        }
+    </style>
+</head>
+<body>
+<div id="info"><strong>ONLH World</strong> <span id="world-nome"></span><br><span id="missao-texto"></span></div>
+<div id="status">Conectando...</div>
+<button id="voltar" onclick="location.href='/'">← Home</button>
+<div id="editPanel">
+    <b>Modo Editor</b><br>
+    <button id="btnNPC">+ NPC</button>
+    <button id="btnSalvar">Salvar Mundo</button>
+</div>
+<div id="joystickContainer" class="joystick-container">
+    <div class="joystick-base"></div>
+    <div id="joystickThumb" class="joystick-thumb"></div>
+</div>
+<button id="jumpButton" class="jump-button">⬆</button>
+<div class="camera-hint">👆 Arraste para olhar</div>
+
+<div style="display:none;">
+    <button id="btnEditorMobile"></button>
+    <button id="btnCriarBlocoMobile"></button>
+    <button id="btnSalvarMobile"></button>
+    <button id="btnNPCMobile"></button>
+</div>
+
+<script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.128.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/" } }
+</script>
+<script type="module">
+    import * as THREE from 'three';
+    import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+    const mundoNome = new URLSearchParams(location.search).get('mundo');
+    if (!mundoNome) { alert('Nenhum mundo'); location.href = '/'; }
+    document.getElementById('world-nome').innerHTML = `: ${mundoNome}`;
+
+    let currentUser = null, ws = null;
+    let editMode = false;
+    let ehCriador = false; // será verificado ao carregar mundo
+    let npcs = [], blocos = [], itens = [];
+    let missaoAtual = 0, temMaca = false;
+
+    // --- Personagem principal ---
+    let personagemGroup;
+    let avatarPos = { x: 0, z: 0 };
+    let avatarY = 0;
+    let rotacaoPersonagem = 0;
+    let velocidadeY = 0;
+    let estaNoChao = true;
+    let tempoPulo = 0;
+    let gravidade = 12, forcaPulo = 5.5;
+    let velocidadeMovimento = 4.5;
+    let animTime = 0;
+    let lastSend = 0;
+
+    // Controles
+    let moveDirection = { x: 0, z: 0 };
+    let teclas = { w: false, s: false, a: false, d: false };
+
+    // Câmera (corrigida: movimento relativo)
+    let cameraAngleH = 0;
+    let cameraAngleV = 0.4;
+    let cameraDistance = 6;
+    let minAngleV = 0.1, maxAngleV = 1.2;
+
+    // Outros jogadores
+    let outrosJogadores = new Map();
+
+    // Renderizadores
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87CEEB);
+    scene.fog = new THREE.Fog(0x87CEEB, 30, 60);
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+    
+    // CSS2DRenderer para nomes
+    const labelRenderer = new CSS2DRenderer();
+    labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    labelRenderer.domElement.style.position = 'absolute';
+    labelRenderer.domElement.style.top = '0px';
+    labelRenderer.domElement.style.left = '0px';
+    labelRenderer.domElement.style.pointerEvents = 'none';
+    document.body.appendChild(labelRenderer.domElement);
+
+    // Luzes
+    const ambient = new THREE.AmbientLight(0x404040);
+    scene.add(ambient);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+    dirLight.position.set(10, 20, 5);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x8B5A2B, roughness: 0.8 });
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.5;
+    ground.receiveShadow = true;
+    scene.add(ground);
+    const grid = new THREE.GridHelper(40, 20, 0x888888, 0xcccccc);
+    grid.position.y = -0.4;
+    scene.add(grid);
+
+    // --- Função para criar personagem articulado (com espaço para label) ---
+    function criarPersonagemArticulado(corPrincipal = 0x3a6ea5, corBraco = 0x3a6ea5, corPerna = 0x2c4f6e) {
+        const group = new THREE.Group();
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.9, 0.5), new THREE.MeshStandardMaterial({ color: corPrincipal }));
+        torso.castShadow = true;
+        torso.position.y = 0;
+        group.add(torso);
+        const cabeca = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), new THREE.MeshStandardMaterial({ color: 0xf7d9aa }));
+        cabeca.castShadow = true;
+        cabeca.position.y = 0.75;
+        group.add(cabeca);
+        // olhos simplificados
+        const olhoEsq = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.1), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+        olhoEsq.position.set(-0.2, 0.8, 0.31);
+        group.add(olhoEsq);
+        const olhoDir = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.1), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+        olhoDir.position.set(0.2, 0.8, 0.31);
+        group.add(olhoDir);
+        const pupilaEsq = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.05), new THREE.MeshStandardMaterial({ color: 0x000000 }));
+        pupilaEsq.position.set(-0.2, 0.8, 0.36);
+        group.add(pupilaEsq);
+        const pupilaDir = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.05), new THREE.MeshStandardMaterial({ color: 0x000000 }));
+        pupilaDir.position.set(0.2, 0.8, 0.36);
+        group.add(pupilaDir);
+        
+        const bracoEsq = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.7, 0.35), new THREE.MeshStandardMaterial({ color: corBraco }));
+        bracoEsq.castShadow = true;
+        bracoEsq.position.set(-0.55, 0.2, 0);
+        group.add(bracoEsq);
+        const bracoDir = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.7, 0.35), new THREE.MeshStandardMaterial({ color: corBraco }));
+        bracoDir.castShadow = true;
+        bracoDir.position.set(0.55, 0.2, 0);
+        group.add(bracoDir);
+        const pernaEsq = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.7, 0.4), new THREE.MeshStandardMaterial({ color: corPerna }));
+        pernaEsq.castShadow = true;
+        pernaEsq.position.set(-0.3, -0.6, 0);
+        group.add(pernaEsq);
+        const pernaDir = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.7, 0.4), new THREE.MeshStandardMaterial({ color: corPerna }));
+        pernaDir.castShadow = true;
+        pernaDir.position.set(0.3, -0.6, 0);
+        group.add(pernaDir);
+        
+        // Criar label CSS2D
+        const div = document.createElement('div');
+        div.textContent = '';
+        div.style.backgroundColor = 'rgba(0,0,0,0.7)';
+        div.style.color = 'white';
+        div.style.padding = '2px 8px';
+        div.style.borderRadius = '20px';
+        div.style.fontSize = '12px';
+        div.style.fontWeight = 'bold';
+        div.style.border = '1px solid rgba(255,255,255,0.3)';
+        div.style.whiteSpace = 'nowrap';
+        const label = new CSS2DObject(div);
+        label.position.set(0, 1.2, 0);
+        group.add(label);
+        
+        return { group, bracoEsq, bracoDir, pernaEsq, pernaDir, label };
+    }
+
+    // Criar personagem principal (azul)
+    const principal = criarPersonagemArticulado(0x3a6ea5, 0x3a6ea5, 0x2c4f6e);
+    personagemGroup = principal.group;
+    scene.add(personagemGroup);
+    let bracoEsquerdo = principal.bracoEsq, bracoDireito = principal.bracoDir;
+    let pernaEsquerda = principal.pernaEsq, pernaDireita = principal.pernaDir;
+    let labelPrincipal = principal.label;
+
+    // --- Animações ---
+    function atualizarAnimacao(delta, isMoving, estaNoChao) {
+        animTime += delta;
+        const walkSpeed = 10, idleSpeed = 2.5;
+        if (!estaNoChao) {
+            const jumpFactor = Math.min(1, tempoPulo * 3);
+            bracoEsquerdo.rotation.x = -1.0 - jumpFactor;
+            bracoDireito.rotation.x = -1.0 - jumpFactor;
+            pernaEsquerda.rotation.x = -0.2;
+            pernaDireita.rotation.x = -0.2;
+        } else if (isMoving) {
+            const swing = Math.sin(animTime * walkSpeed) * 0.8;
+            bracoEsquerdo.rotation.x = swing;
+            bracoDireito.rotation.x = -swing;
+            pernaEsquerda.rotation.x = swing * 0.5;
+            pernaDireita.rotation.x = -swing * 0.5;
+        } else {
+            const idleSwing = Math.sin(animTime * idleSpeed) * 0.15;
+            bracoEsquerdo.rotation.x = idleSwing;
+            bracoDireito.rotation.x = -idleSwing;
+            pernaEsquerda.rotation.x = idleSwing * 0.2;
+            pernaDireita.rotation.x = -idleSwing * 0.2;
+        }
+    }
+
+    // --- Câmera e movimento corrigidos ---
+    function atualizarCamera() {
+        const offsetX = Math.sin(cameraAngleH) * Math.cos(cameraAngleV) * cameraDistance;
+        const offsetZ = Math.cos(cameraAngleH) * Math.cos(cameraAngleV) * cameraDistance;
+        const offsetY = Math.sin(cameraAngleV) * cameraDistance;
+        camera.position.set(avatarPos.x + offsetX, 1.5 + offsetY, avatarPos.z + offsetZ);
+        camera.lookAt(avatarPos.x, 1.2, avatarPos.z);
+    }
+
+    // Movimento (W = frente da câmera)
+    function moverAvatar(delta) {
+        if (!estaNoChao) {
+            velocidadeY -= gravidade * delta;
+            avatarY += velocidadeY * delta;
+            tempoPulo += delta;
+            if (avatarY <= 0) {
+                avatarY = 0;
+                estaNoChao = true;
+                velocidadeY = 0;
+                tempoPulo = 0;
+            }
+            personagemGroup.position.y = avatarY;
+        } else {
+            personagemGroup.position.y = 0;
+        }
+        
+        let dirX = moveDirection.x;
+        let dirZ = moveDirection.z;
+        if (teclas.w || teclas.s || teclas.a || teclas.d) {
+            dirX = (teclas.d ? 1 : 0) - (teclas.a ? 1 : 0);
+            dirZ = (teclas.s ? 1 : 0) - (teclas.w ? 1 : 0);
+            const len = Math.hypot(dirX, dirZ);
+            if (len > 0) { dirX /= len; dirZ /= len; }
+        }
+        const isMoving = (dirX !== 0 || dirZ !== 0);
+        if (isMoving && estaNoChao && !editMode) {
+            // Vetores da câmera (frente e direita)
+            const forward = new THREE.Vector3(-Math.sin(cameraAngleH), 0, -Math.cos(cameraAngleH));
+            const right = new THREE.Vector3(Math.cos(cameraAngleH), 0, -Math.sin(cameraAngleH));
+            const move = new THREE.Vector3().addScaledVector(forward, dirZ).addScaledVector(right, dirX);
+            move.normalize();
+            avatarPos.x += move.x * velocidadeMovimento * delta;
+            avatarPos.z += move.z * velocidadeMovimento * delta;
+            avatarPos.x = Math.min(18, Math.max(-18, avatarPos.x));
+            avatarPos.z = Math.min(18, Math.max(-18, avatarPos.z));
+            rotacaoPersonagem = Math.atan2(move.x, move.z);
+            personagemGroup.rotation.y = rotacaoPersonagem;
+            const now = Date.now();
+            if (now - lastSend > 50 && ws && ws.readyState === WebSocket.OPEN && currentUser) {
+                ws.send(JSON.stringify({ tipo: 'movimento', pos: avatarPos, rotacao: rotacaoPersonagem }));
+                lastSend = now;
+            }
+        }
+        personagemGroup.position.set(avatarPos.x, personagemGroup.position.y, avatarPos.z);
+        atualizarCamera();
+        atualizarAnimacao(delta, isMoving && estaNoChao && !editMode, estaNoChao);
+    }
+
+    function pular() {
+        if (estaNoChao && !editMode) {
+            estaNoChao = false;
+            velocidadeY = forcaPulo;
+            tempoPulo = 0;
+        }
+    }
+
+    // --- Funções do mundo (NPCs, blocos, missões) ---
+    function criarNPC(x, z) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.8), new THREE.MeshStandardMaterial({ color: 0x44aa44 }));
+        mesh.position.set(x, 0, z);
+        mesh.castShadow = true;
+        scene.add(mesh);
+        npcs.push({ mesh, tipo: 'druida' });
+    }
+    function criarBloco(x, z) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.8), new THREE.MeshStandardMaterial({ color: 0xaa8866 }));
+        mesh.position.set(x, 0, z);
+        mesh.castShadow = true;
+        scene.add(mesh);
+        blocos.push({ mesh, pos: { x, z } });
+    }
+    function criarMaca(x, z) {
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), new THREE.MeshStandardMaterial({ color: 0xff3333 }));
+        mesh.position.set(x, 0.2, z);
+        scene.add(mesh);
+        itens.push({ mesh, tipo: 'maca', coletado: false });
+    }
+
+    async function salvarMundo() {
+        if (!ehCriador) { alert('Você não é o criador deste mundo!'); return; }
+        const dados = {
+            npcs: npcs.map(n => ({ pos: { x: n.mesh.position.x, z: n.mesh.position.z }, tipo: n.tipo })),
+            blocos: blocos.map(b => ({ x: b.mesh.position.x, z: b.mesh.position.z })),
+            missaoAtual, temMaca, avatarPos
+        };
+        await fetch('/api/salvar-mundo', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nome: mundoNome, dados })
+        });
+        alert('Mundo salvo');
+    }
+
+    async function carregarMundo() {
+        const res = await fetch(`/api/carregar-mundo/${mundoNome}`);
+        if (!res.ok) {
+            criarNPC(2, 2);
+            criarBloco(-2, -1); criarBloco(-1, -1); criarBloco(0, -1);
+            avatarPos = { x: 0, z: 0 };
+            missaoAtual = 0; temMaca = false;
+            ehCriador = true;
+            return;
+        }
+        const dados = await res.json();
+        ehCriador = (dados.criadorId === currentUser?.id);
+        if (!ehCriador) {
+            document.getElementById('status').innerHTML = '👁️ Modo espectador (sem edição)';
+        }
+        npcs.forEach(n => scene.remove(n.mesh));
+        blocos.forEach(b => scene.remove(b.mesh));
+        itens.forEach(i => scene.remove(i.mesh));
+        npcs = []; blocos = []; itens = [];
+        if (dados.npcs) dados.npcs.forEach(n => criarNPC(n.pos.x, n.pos.z, n.tipo));
+        if (dados.blocos) dados.blocos.forEach(b => criarBloco(b.x, b.z));
+        missaoAtual = dados.missaoAtual || 0;
+        temMaca = dados.temMaca || false;
+        avatarPos = dados.avatarPos || { x: 0, z: 0 };
+        personagemGroup.position.set(avatarPos.x, 0, avatarPos.z);
+        if (missaoAtual === 1 && !temMaca && itens.length === 0) criarMaca(5, 3);
+        atualizarMissaoUI();
+    }
+    function atualizarMissaoUI() {
+        const textos = ["Fale com o druida verde", "Pegue a maçã", "Volte ao druida", "Missão completa!"];
+        document.getElementById('missao-texto').innerHTML = textos[missaoAtual] || "";
+    }
+    function distancia(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }
+    function atualizarInteracoes() {
+        for (let npc of npcs) {
+            if (distancia(avatarPos, { x: npc.mesh.position.x, z: npc.mesh.position.z }) < 1.2) {
+                if (missaoAtual === 0) { missaoAtual = 1; if (itens.length === 0) criarMaca(5, 3); atualizarMissaoUI(); }
+                else if (missaoAtual === 2 && temMaca) { missaoAtual = 3; alert('Missão completa!'); atualizarMissaoUI(); }
+                break;
+            }
+        }
+        for (let i = 0; i < itens.length; i++) {
+            const item = itens[i];
+            if (!item.coletado && distancia(avatarPos, { x: item.mesh.position.x, z: item.mesh.position.z }) < 0.8) {
+                if (missaoAtual === 1 && item.tipo === 'maca') {
+                    item.coletado = true;
+                    scene.remove(item.mesh);
+                    temMaca = true;
+                    document.getElementById('missao-texto').innerHTML = "Você pegou a maçã! Volte ao druida.";
+                    missaoAtual = 2;
+                }
+                break;
+            }
+        }
+    }
+
+    // --- Multiplayer com nomes sobre cabeça ---
+    function adicionarJogadorRemoto(userId, username, foto, pos, rot) {
+        const cor = 0xcc5500;
+        const { group, bracoEsq, bracoDir, label } = criarPersonagemArticulado(cor, cor, 0x994400);
+        group.position.set(pos.x, 0, pos.z);
+        group.rotation.y = rot;
+        label.element.textContent = username;
+        scene.add(group);
+        outrosJogadores.set(userId, { group, username, foto, label, bracoEsq, bracoDir });
+    }
+    function atualizarJogadorRemoto(userId, pos, rot) {
+        const j = outrosJogadores.get(userId);
+        if (j) {
+            j.group.position.set(pos.x, 0, pos.z);
+            j.group.rotation.y = rot;
+        }
+    }
+    function removerJogadorRemoto(userId) {
+        const j = outrosJogadores.get(userId);
+        if (j) {
+            scene.remove(j.group);
+            outrosJogadores.delete(userId);
+        }
+    }
+
+    // WebSocket
+    async function conectarWebSocket() {
+        const userRes = await fetch('/api/user');
+        if (!userRes.ok) { alert('Faça login'); location.href = '/login.html'; return false; }
+        currentUser = await userRes.json();
+        if (!currentUser) return false;
+        // atualizar label principal
+        labelPrincipal.element.textContent = currentUser.username;
+        ws = new WebSocket(`ws://${location.hostname}:3000`);
+        ws.onopen = () => {
+            document.getElementById('status').innerHTML = '✅ Multiplayer conectado';
+            ws.send(JSON.stringify({ tipo: 'entrar', sala: mundoNome, userId: currentUser.id, username: currentUser.username, foto: currentUser.foto || '', pos: avatarPos, rotacao: rotacaoPersonagem }));
+        };
+        ws.onmessage = (e) => {
+            const data = JSON.parse(e.data);
+            if (data.tipo === 'estado-inicial') {
+                for (let j of data.jogadores) if (j.userId !== currentUser.id) adicionarJogadorRemoto(j.userId, j.username, j.foto, j.pos, j.rotacao);
+            } else if (data.tipo === 'jogador-entrou') {
+                if (data.userId !== currentUser.id) adicionarJogadorRemoto(data.userId, data.username, data.foto, data.pos, data.rotacao);
+            } else if (data.tipo === 'movimento') {
+                if (data.userId !== currentUser.id) atualizarJogadorRemoto(data.userId, data.pos, data.rotacao);
+            } else if (data.tipo === 'jogador-saiu') {
+                removerJogadorRemoto(data.userId);
+            }
+        };
+        ws.onclose = () => { document.getElementById('status').innerHTML = '⚠️ Reconectando...'; setTimeout(conectarWebSocket, 3000); };
+        return true;
+    }
+
+    // --- Controles (joystick, câmera, teclado, UI) ---
+    function initJoystick() {
+        const container = document.getElementById('joystickContainer');
+        const thumb = document.getElementById('joystickThumb');
+        if (!container || !thumb) return;
+        const maxDist = 40;
+        let active = false;
+        const onMove = (clientX, clientY) => {
+            const rect = container.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            let dx = clientX - centerX;
+            let dy = clientY - centerY;
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxDist) { dx = dx / dist * maxDist; dy = dy / dist * maxDist; }
+            thumb.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+            moveDirection.x = dx / maxDist;
+            moveDirection.z = dy / maxDist;
+        };
+        const onStart = (e) => { e.preventDefault(); active = true; const point = e.touches ? e.touches[0] : e; onMove(point.clientX, point.clientY); };
+        const onEnd = () => { active = false; thumb.style.transform = 'translate(-50%, -50%)'; moveDirection.x = 0; moveDirection.z = 0; };
+        container.addEventListener('touchstart', onStart);
+        window.addEventListener('touchmove', (e) => { if (active && e.touches[0]) { e.preventDefault(); onMove(e.touches[0].clientX, e.touches[0].clientY); } });
+        window.addEventListener('touchend', onEnd);
+        container.addEventListener('mousedown', onStart);
+        window.addEventListener('mousemove', (e) => { if (active) onMove(e.clientX, e.clientY); });
+        window.addEventListener('mouseup', onEnd);
+    }
+
+    function initCameraControl() {
+        let dragging = false;
+        let lastX = 0, lastY = 0;
+        const onStart = (e) => {
+            if (e.target.closest('.joystick-container') || e.target.closest('.jump-button')) return;
+            dragging = true;
+            const point = e.touches ? e.touches[0] : e;
+            lastX = point.clientX; lastY = point.clientY;
+            e.preventDefault();
+        };
+        const onMove = (e) => {
+            if (!dragging) return;
+            const point = e.touches ? e.touches[0] : e;
+            const dx = point.clientX - lastX;
+            const dy = point.clientY - lastY;
+            if (dx !== 0 || dy !== 0) {
+                cameraAngleH += dx * 0.01;
+                cameraAngleV += dy * 0.01;
+                cameraAngleV = Math.min(maxAngleV, Math.max(minAngleV, cameraAngleV));
+                lastX = point.clientX; lastY = point.clientY;
+                atualizarCamera();
+            }
+            e.preventDefault();
+        };
+        const onEnd = () => { dragging = false; };
+        document.body.addEventListener('touchstart', onStart);
+        document.body.addEventListener('touchmove', onMove);
+        document.body.addEventListener('touchend', onEnd);
+        document.body.addEventListener('mousedown', onStart);
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onEnd);
+    }
+
+    function initKeyboard() {
+        window.addEventListener('keydown', (e) => {
+            const k = e.key.toLowerCase();
+            if (k === 'w') teclas.w = true;
+            if (k === 's') teclas.s = true;
+            if (k === 'a') teclas.a = true;
+            if (k === 'd') teclas.d = true;
+            if (k === ' ') { e.preventDefault(); pular(); }
+            if (k === 'e' && ehCriador) { editMode = !editMode; document.getElementById('editPanel').style.display = editMode ? 'block' : 'none'; }
+            if (editMode && k === 'n') {
+                const dx = Math.sin(rotacaoPersonagem) * 1.5, dz = Math.cos(rotacaoPersonagem) * 1.5;
+                criarBloco(avatarPos.x + dx, avatarPos.z + dz);
+            }
+            if (editMode && k === 's') salvarMundo();
+        });
+        window.addEventListener('keyup', (e) => {
+            const k = e.key.toLowerCase();
+            if (k === 'w') teclas.w = false;
+            if (k === 's') teclas.s = false;
+            if (k === 'a') teclas.a = false;
+            if (k === 'd') teclas.d = false;
+        });
+    }
+
+    function initUIButtons() {
+        document.getElementById('btnNPC').onclick = () => { if (editMode) criarNPC(avatarPos.x + 1, avatarPos.z + 1); };
+        document.getElementById('btnSalvar').onclick = salvarMundo;
+        document.getElementById('jumpButton').onclick = (e) => { e.preventDefault(); pular(); };
+        // mobile
+        const btnEditorMobile = document.getElementById('btnEditorMobile');
+        const btnCriarBlocoMobile = document.getElementById('btnCriarBlocoMobile');
+        const btnSalvarMobile = document.getElementById('btnSalvarMobile');
+        const btnNPCMobile = document.getElementById('btnNPCMobile');
+        if (btnEditorMobile) btnEditorMobile.onclick = () => { if (ehCriador) { editMode = !editMode; document.getElementById('editPanel').style.display = editMode ? 'block' : 'none'; } };
+        if (btnCriarBlocoMobile) btnCriarBlocoMobile.onclick = () => { if (editMode) { const dx = Math.sin(rotacaoPersonagem) * 1.5, dz = Math.cos(rotacaoPersonagem) * 1.5; criarBloco(avatarPos.x + dx, avatarPos.z + dz); } };
+        if (btnSalvarMobile) btnSalvarMobile.onclick = salvarMundo;
+        if (btnNPCMobile) btnNPCMobile.onclick = () => { if (editMode) criarNPC(avatarPos.x + 1, avatarPos.z + 1); };
+    }
+
+    // --- Inicialização ---
+    async function iniciar() {
+        initKeyboard();
+        initUIButtons();
+        initJoystick();
+        initCameraControl();
+        await carregarMundo();
+        await conectarWebSocket();
+        atualizarCamera();
+        let lastTime = performance.now();
+        function animar() {
+            const now = performance.now();
+            let delta = Math.min(0.033, (now - lastTime) / 1000);
+            lastTime = now;
+            moverAvatar(delta);
+            atualizarInteracoes();
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+            requestAnimationFrame(animar);
+        }
+        animar();
+    }
+    iniciar();
+</script>
+</body>
+</html>

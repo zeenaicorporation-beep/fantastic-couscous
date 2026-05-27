@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>ONLH World - Plataforma</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #0a0a0a;
+            font-family: 'Segoe UI', 'Poppins', system-ui, -apple-system, sans-serif;
+            color: #f0f0f0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        /* Liquid Glass effect */
+        .glass {
+            background: rgba(20, 20, 30, 0.65);
+            backdrop-filter: blur(12px);
+            border-radius: 28px;
+            border: 1px solid rgba(255,255,255,0.15);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            padding: 16px 24px;
+            margin-bottom: 30px;
+        }
+        h1 {
+            font-size: 1.9rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #fff, #aaa);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: -0.5px;
+        }
+        .user-area {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            background: rgba(0,0,0,0.4);
+            padding: 8px 18px;
+            border-radius: 60px;
+            backdrop-filter: blur(4px);
+        }
+        .user-foto {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid #fff;
+        }
+        .btn-outline {
+            background: transparent;
+            border: 1px solid #fff;
+            color: white;
+            padding: 6px 14px;
+            border-radius: 40px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-outline:hover {
+            background: rgba(255,255,255,0.2);
+        }
+        .btn-primary {
+            background: #4caf50;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 40px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-primary:hover {
+            background: #3e8e41;
+            transform: scale(0.98);
+        }
+        .create-card {
+            margin-bottom: 30px;
+            padding: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+        }
+        .create-card input {
+            flex: 2;
+            min-width: 180px;
+            background: rgba(0,0,0,0.6);
+            border: 1px solid rgba(255,255,255,0.3);
+            padding: 12px 18px;
+            border-radius: 60px;
+            color: white;
+            font-size: 1rem;
+        }
+        .games-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 24px;
+            margin-top: 20px;
+        }
+        .game-card {
+            padding: 18px;
+            transition: transform 0.2s, box-shadow 0.2s;
+            cursor: pointer;
+        }
+        .game-card:hover {
+            transform: translateY(-6px);
+            background: rgba(40,40,55,0.8);
+            border-color: rgba(255,255,255,0.3);
+        }
+        .game-card h3 {
+            font-size: 1.5rem;
+            margin-bottom: 8px;
+            word-break: break-word;
+        }
+        .game-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 12px 0;
+            font-size: 0.8rem;
+            color: #ccc;
+        }
+        .live-badge {
+            background: #ff3333;
+            border-radius: 20px;
+            padding: 4px 10px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .live-badge::before {
+            content: "●";
+            animation: pulse 1s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.4; }
+            100% { opacity: 1; }
+        }
+        .game-actions {
+            display: flex;
+            gap: 12px;
+            margin-top: 16px;
+        }
+        .game-actions button {
+            flex: 1;
+            background: rgba(255,255,255,0.15);
+            border: none;
+            padding: 10px;
+            border-radius: 40px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .game-actions button:first-child {
+            background: #ff9800;
+        }
+        .game-actions button:last-child {
+            background: #2196f3;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 40px;
+        }
+        footer {
+            text-align: center;
+            margin-top: 50px;
+            opacity: 0.6;
+            font-size: 0.8rem;
+        }
+        @media (max-width: 600px) {
+            body { padding: 12px; }
+            .header { flex-direction: column; align-items: stretch; }
+            .games-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header glass">
+        <h1>🌍 ONLH World</h1>
+        <div id="userArea" class="user-area"></div>
+    </div>
+
+    <div class="create-card glass">
+        <input type="text" id="novoMundo" placeholder="Nome do novo jogo (ex: Aventura)" autocomplete="off">
+        <button class="btn-primary" id="criarBtn">+ Criar Jogo</button>
+    </div>
+
+    <h2>📦 Jogos disponíveis</h2>
+    <div id="listaJogos" class="games-grid">
+        <div class="empty-state">Carregando jogos...</div>
+    </div>
+    <footer>ONLH World — Crie, jogue e compartilhe mundos 3D com amigos</footer>
+</div>
+
+<script>
+    let currentUser = null;
+    let statusAoVivo = {};
+
+    async function carregarUser() {
+        const res = await fetch('/api/user');
+        const user = await res.json();
+        currentUser = user;
+        const area = document.getElementById('userArea');
+        if (user) {
+            area.innerHTML = `
+                <img src="${user.foto || 'https://via.placeholder.com/40'}" class="user-foto">
+                <span>${user.username}</span>
+                <button class="btn-outline" onclick="location.href='/perfil.html'">Perfil</button>
+                <button class="btn-outline" onclick="logout()">Sair</button>
+            `;
+        } else {
+            area.innerHTML = `<button class="btn-outline" onclick="location.href='/login.html'">Entrar</button>`;
+        }
+    }
+
+    async function carregarStatusAoVivo() {
+        try {
+            const res = await fetch('/api/status-ao-vivo');
+            statusAoVivo = await res.json();
+        } catch(e) { console.warn(e); }
+    }
+
+    async function carregarJogos() {
+        await carregarStatusAoVivo();
+        const res = await fetch('/api/mundos');
+        const mundos = await res.json();
+        const container = document.getElementById('listaJogos');
+        if (!mundos.length) {
+            container.innerHTML = '<div class="empty-state">✨ Nenhum jogo ainda. Seja o primeiro a criar!</div>';
+            return;
+        }
+        container.innerHTML = mundos.map(m => {
+            const aoVivo = statusAoVivo[m.nome];
+            let liveHtml = '';
+            if (aoVivo && aoVivo.total > 0) {
+                const randomPlayer = aoVivo.jogadores[Math.floor(Math.random() * aoVivo.jogadores.length)];
+                liveHtml = `<div class="live-badge">🎮 ${aoVivo.total} jogando agora | ${randomPlayer.username}</div>`;
+            } else {
+                liveHtml = `<div style="opacity:0.6;">⚪ Ninguém jogando agora</div>`;
+            }
+            return `
+                <div class="game-card glass">
+                    <h3>${m.nome}</h3>
+                    <div class="game-meta">
+                        <span>📅 ${new Date(m.dataModificacao).toLocaleDateString()}</span>
+                        ${liveHtml}
+                    </div>
+                    <div class="game-actions">
+                        <button onclick="jogar('${m.nome}')">▶ Jogar</button>
+                        <button onclick="editar('${m.nome}')">✏ Editar</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    async function criarMundo() {
+        const nome = document.getElementById('novoMundo').value.trim();
+        if (!nome) return alert('Digite um nome para o jogo');
+        const mundoPadrao = {
+            npcs: [{ pos: { x: 2, z: 2 }, tipo: "druida" }],
+            blocos: [{ x: -2, z: -1 }, { x: -1, z: -1 }, { x: 0, z: -1 }],
+            missaoAtual: 0, temMaca: false, avatarPos: { x: 0, z: 0 }
+        };
+        const res = await fetch('/api/salvar-mundo', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nome, dados: mundoPadrao })
+        });
+        if (res.ok) window.location.href = `/jogo.html?mundo=${encodeURIComponent(nome)}`;
+        else alert('Erro ao criar mundo (permissão?)');
+    }
+
+    function jogar(nome) { window.location.href = `/jogo.html?mundo=${encodeURIComponent(nome)}`; }
+    function editar(nome) { window.location.href = `/jogo.html?mundo=${encodeURIComponent(nome)}`; }
+    async function logout() { await fetch('/api/logout', { method: 'POST' }); location.reload(); }
+
+    document.getElementById('criarBtn').onclick = criarMundo;
+    carregarUser();
+    carregarJogos();
+    // atualiza status ao vivo a cada 10 segundos
+    setInterval(() => { if (document.getElementById('listaJogos')) carregarJogos(); }, 10000);
+</script>
+</body>
+</html>
