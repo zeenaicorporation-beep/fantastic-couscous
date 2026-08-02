@@ -1,0 +1,144 @@
+# Desert Island Survival - Requisitos
+
+## Dependências Principais
+
+pygame>=2.5.0
+PyOpenGL>=3.1.6
+numpy>=1.24.0
+
+## Instalação
+
+### Windows/Mac/Linux
+
+```bash
+pip install -r requirements.txt
+```
+
+### Instalação Manual
+
+```bash
+pip install pygame PyOpenGL numpy
+```
+
+## Requisitos de Sistema
+
+### Mínimos
+- CPU: Dual-core 2.0 GHz
+- RAM: 4 GB
+- GPU: Qualquer GPU com suporte a OpenGL 3.3+ (incluindo integradas)
+- Armazenamento: 100 MB
+- Python: 3.8+
+
+### Recomendados
+- CPU: Quad-core 2.5 GHz+
+- RAM: 8 GB
+- GPU: Dedicada com 1GB VRAM
+- Python: 3.10+
+
+## Execução
+
+```bash
+python main.py
+```
+
+## Controles
+
+| Tecla | Ação |
+|-------|------|
+| W, A, S, D | Mover |
+| Mouse | Olhar |
+| SHIFT | Correr |
+| ESPAÇO | Pular |
+| E | Interagir/Coletar |
+| I | Abrir Inventário |
+| ESC | Pausa/Menu |
+| 1-6 | Selecionar slot do inventário |
+| F1 | Ajuda |
+| F2 | Alternar qualidade gráfica |
+
+## Configuração de Qualidade
+
+Edite `config.py` ou use o menu de opções para ajustar:
+
+- **Baixa**: Resolução 50%, sem sombras, LOD agressivo
+- **Média**: Resolução 75%, sombras básicas, LOD moderado
+- **Alta**: Resolução 100%, sombras, LOD suave, mais detalhes
+
+## Estrutura do Projeto
+
+```
+/workspace
+├── main.py           # Loop principal do jogo
+├── config.py         # Configurações ajustáveis
+├── requirements.txt  # Dependências
+├── README.md         # Este arquivo
+├── engine/           # Motor gráfico
+│   └── __init__.py   # Renderizador, câmera, shaders
+├── world/            # Mundo do jogo
+│   └── __init__.py   # Terreno, geração procedural, objetos
+├── entities/         # Entidades
+│   └── __init__.py   # Jogador, inimigos, itens
+└── ui/               # Interface
+    └── __init__.py   # HUD, menus, inventário
+```
+
+## Características Técnicas
+
+### Otimizações Implementadas
+- **LOD (Level of Detail)**: Objetos distantes usam menos polígonos
+- **Frustum Culling**: Apenas objetos visíveis são renderizados
+- **Fog Exponencial**: Esconde draw distance e melhora performance
+- **Batch Rendering**: Geometria reutilizável com VAOs
+- **MSAA Opcional**: Anti-aliasing configurável
+
+### Gráficos
+- Terreno gerado proceduralmente com ruído Perlin
+- Ciclo dia/noite com iluminação dinâmica
+- Céu com gradiente dinâmico
+- Água com animação de ondulação
+- Neblina atmosférica
+- Sombras simplificadas (blob shadows)
+
+### Mecânicas
+- Sobrevivência (vida, fome, sede)
+- Coleta de recursos (madeira, pedra, comida)
+- Construção básica de abrigo
+- Inimigos com IA simples
+- Inventário com 6 slots
+
+## Solução de Problemas
+
+### Jogo não inicia
+1. Verifique se Python 3.8+ está instalado
+2. Execute `pip install -r requirements.txt`
+3. Atualize os drivers da GPU
+
+### FPS baixo
+1. Pressione F2 para reduzir qualidade gráfica
+2. Edite `config.py` e defina `CURRENT_QUALITY = "low"`
+3. Reduza `WINDOW_WIDTH` e `WINDOW_HEIGHT` em `config.py`
+
+### Erro OpenGL
+1. Verifique se sua GPU suporta OpenGL 3.3+
+2. Atualize os drivers gráficos
+3. Tente desativar MSAA em `config.py` (`MSAA_SAMPLES = 0`)
+
+### Tela preta
+1. Verifique se há erros no console
+2. Tente rodar em modo janela (edite `FULLSCREEN = False`)
+3. Reduza configurações gráficas
+
+## Desenvolvimento
+
+Para modificar o jogo:
+
+1. **Configurações**: Edite `config.py`
+2. **Gráficos**: Modifique `engine/__init__.py`
+3. **Mundo**: Altere `world/__init__.py`
+4. **Entidades**: Edite `entities/__init__.py`
+5. **UI**: Modifique `ui/__init__.py`
+
+## Licença
+
+Este projeto é um exemplo educacional de jogo 3D em Python.
+Sinta-se livre para modificar e distribuir.
