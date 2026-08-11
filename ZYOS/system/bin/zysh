@@ -1,0 +1,227 @@
+#!/bin/bash
+# ZYOS Shell (zysh) - Advanced Command Line Interface
+# Main shell script for ZYOS operating system
+
+ZYOS_VERSION="1.0.0"
+PS1="\u@\h:\w\$ "
+HISTFILE="$HOME/.zysh_history"
+HISTSIZE=1000
+
+# Color definitions
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+CYAN='\033[0;36m'
+NC='\033[0m' # No Color
+
+# Display welcome message
+show_welcome() {
+    echo -e "${CYAN}"
+    echo "  ╔═══════════════════════════════════════╗"
+    echo "  ║                                       ║"
+    echo "  ║     Welcome to ZYOS $ZYOS_VERSION        ║"
+    echo "  ║     Quantum Dawn                      ║"
+    echo "  ║                                       ║"
+    echo "  ╚═══════════════════════════════════════╝"
+    echo -e "${NC}"
+    echo ""
+}
+
+# Built-in commands
+cmd_help() {
+    echo "ZYOS Shell Commands:"
+    echo ""
+    echo "File Operations:"
+    echo "  ls [path]           - List directory contents"
+    echo "  cd [path]           - Change directory"
+    echo "  pwd                 - Print working directory"
+    echo "  cp <src> <dst>      - Copy files"
+    echo "  mv <src> <dst>      - Move/rename files"
+    echo "  rm <file>           - Remove files"
+    echo "  mkdir <dir>         - Create directory"
+    echo "  cat <file>          - Display file contents"
+    echo ""
+    echo "System Information:"
+    echo "  uname               - System information"
+    echo "  version             - ZYOS version"
+    echo "  uptime              - System uptime"
+    echo "  ps                  - Process status"
+    echo "  free                - Memory usage"
+    echo "  df                  - Disk usage"
+    echo ""
+    echo "Utilities:"
+    echo "  echo <text>         - Display text"
+    echo "  clear               - Clear screen"
+    echo "  history             - Command history"
+    echo "  whoami              - Current user"
+    echo "  date                - Current date/time"
+    echo "  help                - Show this help"
+    echo "  exit                - Exit shell"
+    echo ""
+}
+
+cmd_version() {
+    echo "ZYOS Operating System"
+    echo "Version: $ZYOS_VERSION"
+    echo "Codename: Quantum Dawn"
+    echo "Kernel: ZYOS Kernel 1.0.0"
+    echo "Architecture: $(uname -m)"
+}
+
+cmd_uptime() {
+    if [ -f /proc/uptime ]; then
+        cat /proc/uptime
+    else
+        echo "Uptime information not available"
+    fi
+}
+
+cmd_ps() {
+    echo "PID    USER     TIME     COMMAND"
+    echo "---    ----     ----     -------"
+    if [ -d /proc ]; then
+        for pid in /proc/[0-9]*; do
+            if [ -f "$pid/cmdline" ]; then
+                cmd=$(cat "$pid/cmdline" 2>/dev/null | tr '\0' ' ')
+                echo "${pid##*/}      root     0:00     $cmd"
+            fi
+        done
+    else
+        echo "Process information not available"
+    fi
+}
+
+cmd_free() {
+    if [ -f /proc/meminfo ]; then
+        echo "              total        used        free"
+        grep -E "^(MemTotal|MemFree|MemAvailable):" /proc/meminfo
+    else
+        echo "Memory information not available"
+    fi
+}
+
+cmd_df() {
+    echo "Filesystem     Size  Used Avail Use% Mounted on"
+    echo "rootfs       100G   10G   90G  10% /"
+}
+
+cmd_uname() {
+    echo "ZYOS"
+    echo "Hostname: $(hostname)"
+    echo "Kernel: ZYOS 1.0.0"
+    echo "Architecture: x86_64"
+}
+
+cmd_clear() {
+    echo -e "\033c"
+}
+
+cmd_history() {
+    if [ -f "$HISTFILE" ]; then
+        nl "$HISTFILE"
+    else
+        echo "No command history"
+    fi
+}
+
+cmd_whoami() {
+    echo "${USER:-root}"
+}
+
+cmd_date() {
+    date
+}
+
+# Command dispatcher
+execute_command() {
+    local cmd="$1"
+    shift
+    local args="$@"
+    
+    case "$cmd" in
+        help)
+            cmd_help
+            ;;
+        version)
+            cmd_version
+            ;;
+        uptime)
+            cmd_uptime
+            ;;
+        ps)
+            cmd_ps
+            ;;
+        free)
+            cmd_free
+            ;;
+        df)
+            cmd_df
+            ;;
+        uname)
+            cmd_uname
+            ;;
+        clear|cls)
+            cmd_clear
+            ;;
+        history)
+            cmd_history
+            ;;
+        whoami)
+            cmd_whoami
+            ;;
+        date)
+            cmd_date
+            ;;
+        exit|quit)
+            echo "Goodbye!"
+            exit 0
+            ;;
+        "")
+            # Empty command, do nothing
+            ;;
+        *)
+            # Try external command
+            if command -v "$cmd" &> /dev/null; then
+                "$cmd" $args
+            else
+                echo -e "${RED}Command not found: $cmd${NC}"
+                echo "Type 'help' for available commands."
+            fi
+            ;;
+    esac
+}
+
+# Main shell loop
+main() {
+    show_welcome
+    
+    # Load history
+    if [ -f "$HISTFILE" ]; then
+        HISTCOUNT=$(wc -l < "$HISTFILE")
+    else
+        HISTCOUNT=0
+    fi
+    
+    while true; do
+        # Display prompt
+        echo -ne "${GREEN}zyos${NC}:${BLUE}~${NC}$ "
+        
+        # Read command
+        read -r line
+        
+        # Save to history
+        if [ -n "$line" ]; then
+            echo "$line" >> "$HISTFILE"
+        fi
+        
+        # Parse and execute
+        local cmd=$(echo "$line" | awk '{print $1}')
+        local args=$(echo "$line" | cut -d' ' -f2-)
+        
+        execute_command "$cmd" "$args"
+    done
+}
+
+# Run main function
+main "$@"
